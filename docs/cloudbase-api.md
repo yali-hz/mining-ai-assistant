@@ -1,3 +1,7 @@
+> **历史单表 REST 联调。** 下文仅按 `mine_id` 查询可能包含同矿山生产线记录，不是当前矿山报告契约。当前按 `object_type`、`object_id`、年度和报告名限定，见[统一业务 API](business-query.md)。历史权限描述不证明当前线上策略。
+
+---
+
 # CloudBase REST API
 
 ## 数据源

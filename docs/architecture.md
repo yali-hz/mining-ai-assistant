@@ -1,3 +1,7 @@
+> **历史：早期 MVP 草案。** 以下 Flask / SQLite、待接入能力和计划只描述当时设想，不代表当前部署。请阅读[当前架构](current-architecture.md)。
+
+---
+
 # 矿业智询｜MVP 架构草案
 
 本次仅定义方案，以下能力均待实现。沿用原生前端、Flask 和 SQLite 基础，将 MVP 扩展为四个代表性 Case。

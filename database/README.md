@@ -1,3 +1,7 @@
+> **历史数据库规划。** 以下 SQLite 方案不是当前数据实现；当前 Pi 链路读取 CloudBase PostgreSQL。参见[当前架构](../docs/current-architecture.md)和[数据说明](../docs/cloudbase-setup.md)。
+
+---
+
 # 数据库规划
 
 本阶段只记录设计方向，不创建数据库、表或数据。

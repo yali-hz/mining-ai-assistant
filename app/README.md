@@ -1,3 +1,7 @@
+> **适用范围：旧 Dify Workflow 代理。** 以下“无登录”“单轮”只适用于 `node app/preview.mjs`，不适用于当前 Pi 部署。`templates/`、`static/` 仍由当前 H5 共用；`assistant.mjs` 和 `stream.mjs` 已支持 Pi 阶段事件。当前启动、访问口令和多轮说明见 [Pi 文档](../docs/pi-agent.md)。
+
+---
+
 # 手机端矿业智询 + Dify
 
 保留现有原生 H5 页面，无第三方依赖，无登录。链路：页面 → 同源 POST /api/chat → 已发布的 Dify Workflow → 最终回答。

@@ -1,3 +1,7 @@
+> **历史 Dify Workflow 记录，非当前 Pi 主链路说明。** 下文节点、检索参数及验证状态仅适用于对应历史工作流，不证明当前线上配置或质量。请阅读[当前架构](current-architecture.md)和 [Pi 检索配置](dify-retrieval-config.md)。
+
+---
+
 # Workflow B：业务数据查询链路
 
 ## 1. 目标
@@ -178,11 +182,7 @@ B-业务回答 LLM
 - `ENTITY_NOT_FOUND`：实体不存在
 - 参数格式异常：通过 `B-格式清洗` 处理
 
-详细排障记录见：
-
-```text
-bad_cases.md
-```
+历史记录曾引用 `bad_cases.md`，当前仓库未包含此文件，不能将其作为可用排障资料。
 
 ---
 

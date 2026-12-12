@@ -4,6 +4,18 @@
 
 **H5 演示地址：** [https://mining-pi-demo.onrender.com/h5](https://mining-pi-demo.onrender.com/h5)。演示页面需要访问口令；Render 免费实例闲置后首次打开可能较慢。
 
+## 版本与文档入口
+
+本分支 `deploy/pi-demo` 用于当前 Pi 演示服务，`main` 保留独立的 Dify V2 历史基线。2026-12-12 上线第一阶段功能提交 `ec2037b`；后续文档提交不等于重新部署，实际版本以 `/health` 的 `revision` 和 Render Live 记录为准。
+
+- [当前架构与文档索引](docs/current-architecture.md)
+- [Pi 启动、工具、日志与会话限制](docs/pi-agent.md)
+- [统一业务 API](docs/business-query.md)
+- [第一阶段发布、验证与回退](docs/releases/phase1-2026-12-12.md)
+- [评测状态与历史模板](docs/demo-evaluation.md)
+
+第一阶段增加真实阶段反馈、隐私安全耗时日志、上下文限制和失败历史回滚。正文仍在既有校验完成后完整显示，不是逐字输出；没有自动摘要、工具并行或业务结果缓存。完整新版人工对照复测尚未完成，不能宣称已提速或准确率提高。
+
 ## 当前链路
 
 ```text
@@ -12,10 +24,10 @@
                                           └─ 知识检索工具 → Dify 知识库 API
 ```
 
-- **Pi Agent** 选择工具、组织多轮对话并汇总结果。当前模型由 `PI_MODEL` 配置，默认是 `deepseek/deepseek-chat`。
+- **Pi Agent** 选择工具、组织多轮对话并汇总结果。模型由必填的 `PI_MODEL` 配置；示例及部署配置使用 `deepseek/deepseek-chat`，运行时缺值不会自动选择模型。
 - **CloudBase** 提供企业、矿山、生产线和报告等演示业务数据；报告逾期判断由后端规则工具完成。
 - **Dify** 在当前 Pi 链路中提供知识库检索。Top K、检索方式、rerank 和分数阈值由本服务显式传入，配置见 [Dify 检索说明](docs/dify-retrieval-config.md)。
-- `app/` 与 `dify/` 仍保留早期 H5 / Dify Workflow 实现和导出文件，供对照与回归；上述公网 H5 使用 Pi Agent 链路。
+- `app/templates/` 和 `app/static/` 是当前 Pi H5 共用的页面资源；`app/preview.mjs`、`app/dify.mjs` 及 `dify/` 导出保留旧 Workflow 链路供对照。公网 H5 使用 Pi Agent 链路。
 
 业务数据和部分知识材料使用虚构演示内容，不代表真实监管结论。**没有查询记录不能认定未提交；已提交也不代表审批通过。**
 
