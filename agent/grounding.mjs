@@ -22,3 +22,14 @@ export function groundKnowledgeAnswer(answer, results, question = '') {
   // Render only validated verbatim evidence. Never render the model's additional prose.
   return '依据项目虚拟测试规则，检索到以下原文（不代表现实监管要求）：\n\n' + quotes.map(q => `“${q.text}”\n来源：${q.source}`).join('\n\n');
 }
+
+// Diagnostic categories only: never put the rejected answer or evidence in logs.
+export function knowledgeFailureReason(answer, results) {
+  const docs = results.flatMap(r => r.matches || []);
+  if (!docs.length) return 'no_knowledge_evidence';
+  let parsed;
+  try { parsed = JSON.parse(answer.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, '$1')); } catch { return 'invalid_knowledge_json'; }
+  if (parsed?.status === 'insufficient') return 'model_insufficient';
+  if (parsed?.status !== 'supported' || !Array.isArray(parsed.quotes) || !parsed.quotes.length || parsed.quotes.length > 5) return 'invalid_knowledge_quotes';
+  return 'knowledge_quote_mismatch';
+}
