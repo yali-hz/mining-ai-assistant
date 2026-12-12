@@ -2,6 +2,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createAgentWeb } from './web.mjs';
+import { consumeNDJSON } from '../app/static/stream.mjs';
+
+test('HTTP delivers allowlisted progress before completion and hides private events', { timeout: 5000 }, async t => {
+  let finish;
+  const ready = new Promise(resolve => { finish = resolve; });
+  let unsubscribed = false;
+  const app = createAgentWeb({ modelName: 'fixture', createRuntime: () => ({
+    agent: { subscribe() { return () => { unsubscribed = true; }; }, abort() { finish(); } },
+    async ask(_question, { onProgress }) {
+      onProgress('model_wait'); onProgress('PRIVATE_RAW_TEXT'); onProgress('model_generating');
+      await ready;
+      onProgress('validating'); return 'verified fixture';
+    },
+  }) });
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => { finish(); server.closeAllConnections(); server.close(); });
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/chat`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'fixture' }), signal: AbortSignal.timeout(4000),
+  });
+  const rows = [];
+  await consumeNDJSON(response.body, row => {
+    rows.push(row);
+    // The runtime cannot finish until the client actually receives progress.
+    if (row.stage === 'model_generating') finish();
+  });
+  assert.deepEqual(rows.map(row => row.stage || row.type), ['model_wait', 'model_generating', 'validating', 'answer']);
+  assert.doesNotMatch(JSON.stringify(rows), /PRIVATE_RAW_TEXT/);
+  assert.equal(unsubscribed, true);
+});
+
+test('context limit is actionable but arbitrary runtime errors stay private', async t => {
+  for (const code of ['CONTEXT_LIMIT', 'PRIVATE_CODE']) {
+    const app = createAgentWeb({ modelName: 'fixture', createRuntime: () => ({
+      agent: { subscribe() { return () => {}; }, abort() {} },
+      async ask() { throw Object.assign(Error('PRIVATE_ERROR'), { code }); },
+    }) });
+    const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/chat`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'fixture' }),
+    });
+    const body = await response.text();
+    assert.doesNotMatch(body, /PRIVATE_/);
+    assert.match(body, code === 'CONTEXT_LIMIT' ? /新对话/ : /查询未完成/);
+  }
+});
 
 test('Pi page streams tools and keeps isolated conversations', async t => {
   const histories = [];

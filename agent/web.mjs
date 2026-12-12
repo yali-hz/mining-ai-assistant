@@ -79,11 +79,13 @@ export function createAgentWeb({ createRuntime, modelName, now = Date.now, publi
     res.on('close', disconnected);
     const heartbeat = setInterval(() => emit({ type: 'heartbeat' }), 10_000);
     try {
-      const text = await session.runtime.ask(question);
+      const text = await session.runtime.ask(question, { onProgress: stage => {
+        if (['model_wait', 'model_generating', 'validating'].includes(stage)) emit({ type: 'progress', stage });
+      } });
       session.turns++;
       emit({ type: 'answer', text, model: modelName });
-    } catch {
-      emit({ type: 'error', error: '本次查询未完成，请检查模型、网络或业务服务后重试。' });
+    } catch (error) {
+      emit({ type: 'error', error: error?.code === 'CONTEXT_LIMIT' ? '会话内容已达到安全长度上限，请开始新对话或缩小查询范围。' : '本次查询未完成，请检查模型、网络或业务服务后重试。' });
     } finally {
       clearInterval(heartbeat); unsubscribe();
       session.busy = false; session.touched = now(); active--;

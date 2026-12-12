@@ -1,3 +1,5 @@
+import { consumeNDJSON, progressLabel } from '/static/stream.mjs';
+
 const form = document.querySelector('#chat-form');
 const input = document.querySelector('#question');
 const send = document.querySelector('#send');
@@ -29,10 +31,8 @@ async function submit(value) {
   try {
     const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }), signal: AbortSignal.timeout(110_000) });
     if (!response.ok) { const result = await response.json(); throw Error(result.error || '查询失败，请稍后再试。'); }
-    const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
-    function consume(line) {
-      if (!line.trim()) return;
-      const event = JSON.parse(line);
+    await consumeNDJSON(response.body, event => {
+      if (event.type === 'progress' && progressLabel(event.stage)) reply.answer.textContent = progressLabel(event.stage);
       if (event.type === 'tool') {
         const item = document.createElement('div');
         item.textContent = `${event.status === 'running' ? '进行中' : event.status === 'done' ? '已完成' : '未成功'} · ${event.label}`;
@@ -40,16 +40,7 @@ async function submit(value) {
       }
       if (event.type === 'answer') { final = true; reply.answer.textContent = event.text; }
       if (event.type === 'error') throw Error(event.error);
-    }
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n'); buffer = lines.pop(); lines.forEach(consume);
-      }
-      buffer += decoder.decode(); if (buffer.trim()) consume(buffer);
-    } finally { await reader.cancel().catch(() => {}); }
+    });
     if (!final) throw Error('连接中断，请重新发送问题。');
   } catch (error) {
     reply.article.classList.add('error');

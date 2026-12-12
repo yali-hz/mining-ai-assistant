@@ -12,5 +12,7 @@ export function createConfiguredAgent({ baseUrl, env = process.env }) {
   models.setProvider(openrouterProvider());
   const model = models.getModel('openrouter', id);
   if (!model) throw Error('PI_MODEL 不在 Pi 模型目录中，请核对模型 ID。');
-  return createMiningAgent({ model, streamFn: models.streamSimple.bind(models), getApiKey: async () => key, baseUrl, knowledgeTool: env.PI_KNOWLEDGE_MODE === 'local' ? createKnowledgeTool() : createDifyKnowledgeTool({ env }) });
+  return createMiningAgent({ model, streamFn: models.streamSimple.bind(models), getApiKey: async () => key, baseUrl,
+    maxContextChars: env.PI_MAX_CONTEXT_CHARS === undefined ? undefined : Number(env.PI_MAX_CONTEXT_CHARS),
+    knowledgeTool: env.PI_KNOWLEDGE_MODE === 'local' ? createKnowledgeTool() : createDifyKnowledgeTool({ env }) });
 }

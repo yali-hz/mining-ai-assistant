@@ -5,6 +5,7 @@ import { createDifyKnowledgeTool } from './dify-knowledge.mjs';
 import { createReportTool } from './report-tool.mjs';
 import { createEntityTools } from './entity-tools.mjs';
 import { createDeadlineTool } from './rule-tool.mjs';
+import { createDiagnostics } from './diagnostics.mjs';
 
 export const SYSTEM_PROMPT = `你是矿业智询助手，当前为 Pi 接入验证版，使用虚构演示数据。
 当前工具可查企业/矿山/生产线基础信息、关联对象、指定年度报告状态、报告逾期判断，以及项目本地知识库源文档。采矿证计算工具和整体风险评级尚未接入。
@@ -31,41 +32,100 @@ export function isToolInstruction(text) {
   return /(?:function\s*[!_*\s]*call\s*:|["'](?:tool_calls|tool_call|function_call)["']\s*:|["'](?:call|name)["']\s*:\s*["'](?:query_relations|query_entity|query_report_status|check_report_deadline|search_knowledge)["']|["']arguments["']\s*:)/i.test(text);
 }
 
-export function createMiningAgent({ model, streamFn, baseUrl, fetchImpl, getApiKey, knowledgeTool = createKnowledgeTool() }) {
+export function createMiningAgent({ model, streamFn, baseUrl, fetchImpl, getApiKey, knowledgeTool = createKnowledgeTool(), diagnosticSink, maxContextChars = 200_000, maxConversationTurns = 20 }) {
+  if (!Number.isSafeInteger(maxContextChars) || maxContextChars < 1 || !Number.isSafeInteger(maxConversationTurns) || maxConversationTurns < 1) throw Error('会话限制配置无效。');
   let calls = 0, turns = 0, limited = false;
+  let trace, progress = () => {}, busy = false, completedTurns = 0, contextBlocked = false;
+  let modelStarted, firstDelta = false, round = 0;
+  const limitError = () => Object.assign(Error('会话内容已达到安全长度上限，请开始新对话或缩小查询范围。'), { code: 'CONTEXT_LIMIT' });
   const agent = new Agent({
     initialState: { systemPrompt: SYSTEM_PROMPT.replace('项目本地知识库源文档', '已配置的知识库原文'), model, tools: [createReportTool({ baseUrl, fetchImpl }), ...createEntityTools({ baseUrl, fetchImpl }), createDeadlineTool({ baseUrl, fetchImpl }), knowledgeTool] },
     streamFn, getApiKey,
+    transformContext: async messages => {
+      // Includes system/tool declarations and current tool results. Never silently trim evidence.
+      const size = JSON.stringify(messages).length;
+      trace?.record('context', { messages: messages.length, context_chars: size, status: size > maxContextChars ? 'blocked' : 'ok' });
+      if (size > maxContextChars) { contextBlocked = true; throw limitError(); }
+      modelStarted = trace?.now(); firstDelta = false; round++;
+      trace?.record('model', { status: 'start', round });
+      progress('model_wait');
+      return messages;
+    },
     toolExecution: 'sequential',
     beforeToolCall: async () => {
       if (++calls > 4) {
         limited = true;
+        trace?.record('tool_limit', { status: 'blocked', tool_calls: calls });
         return { block: true, reason: '已达到本次查询上限，请缩小问题范围。', terminate: true };
       }
     },
     finishTurn: async () => {
-      if (++turns >= 6) { limited = true; return { action: 'end' }; }
+      if (++turns >= 6) { limited = true; trace?.record('turn_limit', { status: 'blocked', round: turns }); return { action: 'end' }; }
     },
   });
   return {
     agent,
-    async ask(question) {
+    async ask(question, { onProgress = () => {} } = {}) {
       if (typeof question !== 'string' || !question.trim() || question.length > 1000) throw new Error('请输入 1–1000 字的问题。');
+      if (busy) throw Error('上一条问题仍在处理中。');
+      if (completedTurns >= maxConversationTurns) throw limitError();
+      busy = true; contextBlocked = false; round = 0; modelStarted = undefined;
+      trace = createDiagnostics({ sink: diagnosticSink });
+      progress = stage => { try { onProgress(stage); } catch { /* Optional UI observer. */ } };
+      const requestStarted = trace.now();
+      trace.record('request', { status: 'start' });
       calls = 0; turns = 0; limited = false;
       const start = agent.state.messages.length;
-      const timer = setTimeout(() => agent.abort(), 90_000);
+      const history = agent.state.messages.slice();
+      let status = 'error', duplicateCalls = 0, timedOut = false;
+      const toolStarts = new Map(), signatures = new Set();
+      const unsubscribe = agent.subscribe(event => {
+        if (event.type === 'message_update' && !firstDelta && ['text_delta', 'thinking_delta', 'toolcall_delta'].includes(event.assistantMessageEvent?.type)) {
+          firstDelta = true;
+          trace.record('first_delta', { duration_ms: trace.now() - modelStarted, round });
+          progress('model_generating');
+        }
+        if (event.type === 'message_end' && event.message.role === 'assistant' && modelStarted !== undefined) {
+          if (event.message.stopReason === 'aborted') status = 'aborted';
+          const usage = event.message.usage || {};
+          trace.record('model', { status: ['error', 'aborted'].includes(event.message.stopReason) ? event.message.stopReason : 'ok', round, duration_ms: trace.now() - modelStarted,
+            input_tokens: usage.input, output_tokens: usage.output, cache_read_tokens: usage.cacheRead, cache_write_tokens: usage.cacheWrite });
+          modelStarted = undefined;
+        }
+        if (event.type === 'tool_execution_start') {
+          toolStarts.set(event.toolCallId, { started: trace.now(), name: event.toolName });
+          // Diagnostic count only. No cache and no change to tool execution semantics.
+          const signature = JSON.stringify([event.toolName, event.args]);
+          if (signatures.has(signature)) duplicateCalls++;
+          signatures.add(signature);
+          trace.record(event.toolName === 'search_knowledge' ? 'retrieval' : 'tool', { tool: event.toolName, status: 'start' });
+        }
+        if (event.type === 'tool_execution_end') {
+          const tool = toolStarts.get(event.toolCallId);
+          if (tool) trace.record(tool.name === 'search_knowledge' ? 'retrieval' : 'tool', { tool: tool.name, status: event.isError ? 'error' : 'ok', duration_ms: trace.now() - tool.started });
+          toolStarts.delete(event.toolCallId);
+        }
+      });
+      const timer = setTimeout(() => { timedOut = true; agent.abort(); }, 90_000);
       try {
         await agent.prompt(question.trim());
+        if (contextBlocked) throw limitError();
         const messages = agent.state.messages.slice(start);
         const last = messages.filter(m => m.role === 'assistant').at(-1);
         if (limited) throw new Error('已达到本次查询上限，请缩小问题范围。');
         if (!last || ['error', 'aborted'].includes(last.stopReason)) throw new Error('模型调用失败或超时，请检查模型配置、网络和额度。');
         const answer = last.content.filter(c => c.type === 'text').map(c => c.text).join('').trim();
         if (!answer || last.stopReason === 'toolUse') throw new Error('本次查询未完成，请重新提问。');
+        progress('validating');
+        const validationStarted = trace.now();
+        const complete = text => {
+          trace.record('validation', { status: 'ok', duration_ms: trace.now() - validationStarted });
+          completedTurns++; status = 'ok'; return text;
+        };
         if (isToolInstruction(answer)) {
           const safe = '本次查询未成功完成，暂时无法给出结果。请重试，或点击“新对话”后重新提问。';
           last.content = [{ type: 'text', text: safe }];
-          return safe;
+          return complete(safe);
         }
         const toolResults = messages.filter(m => m.role === 'toolResult');
         const knowledgeResults = toolResults.filter(m => m.toolName === 'search_knowledge');
@@ -76,10 +136,23 @@ export function createMiningAgent({ model, streamFn, baseUrl, fetchImpl, getApiK
           const grounded = groundKnowledgeAnswer(answer, evidence, question);
           // Keep the conversation consistent with the answer actually shown to the user.
           last.content = [{ type: 'text', text: grounded }];
-          return grounded;
+          return complete(grounded);
         }
-        return answer;
-      } finally { clearTimeout(timer); }
+        return complete(answer);
+      } catch {
+        // Failed/aborted exchanges must not poison the next follow-up context.
+        agent.state.messages = history;
+        if (contextBlocked) throw limitError();
+        if (limited) throw Error('已达到本次查询上限，请缩小问题范围。');
+        // CLI callers also receive sanitized errors, never provider exception text.
+        throw Error('本次查询未完成，请检查模型、网络或业务服务后重试。');
+      } finally {
+        clearTimeout(timer); unsubscribe();
+        if (modelStarted !== undefined) trace.record('model', { status: timedOut ? 'aborted' : 'error', round, duration_ms: trace.now() - modelStarted });
+        for (const tool of toolStarts.values()) trace.record(tool.name === 'search_knowledge' ? 'retrieval' : 'tool', { tool: tool.name, status: 'aborted', duration_ms: trace.now() - tool.started });
+        trace.record('request', { status: timedOut ? 'aborted' : status, duration_ms: trace.now() - requestStarted, tool_calls: calls, duplicate_calls: duplicateCalls });
+        trace = undefined; progress = () => {}; busy = false;
+      }
     },
   };
 }
