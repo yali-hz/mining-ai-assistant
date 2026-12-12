@@ -1,5 +1,22 @@
 # 矿业智询（Mining AI Assistant）
 
+## 当前部署版本
+
+**当前 Pi 演示服务的代码和维护文档在独立的 [`deploy/pi-demo` 分支](https://github.com/yali-hz/mining-ai-assistant/tree/deploy/pi-demo)，不在本 `main` 分支。**
+
+- [当前版本说明](https://github.com/yali-hz/mining-ai-assistant/blob/deploy/pi-demo/README.md)
+- [当前架构与文档索引](https://github.com/yali-hz/mining-ai-assistant/blob/deploy/pi-demo/docs/current-architecture.md)
+- [第一阶段发布、验证与回退记录](https://github.com/yali-hz/mining-ai-assistant/blob/deploy/pi-demo/docs/releases/phase1-2026-12-12.md)
+- [当前 H5 演示入口](https://mining-pi-demo.onrender.com/h5)（需要演示账号和口令）
+
+2026-12-12 已核验上线的功能提交为 `ec2037b`，支持 Pi 工具调用、进程内多轮问答、真实阶段反馈、脱敏日志及上下文保护。最新运行版本以 `/health` 的 `revision` 和 Render Live 记录为准；部署分支可能包含未重新部署的文档提交。
+
+`main` 保留 Dify V2 历史基线，两个分支独立维护，本次没有合并功能代码。以下“Pi 尚未接入”“多轮尚未实现”、旧演示地址和启动方式均仅描述历史版本。
+
+---
+
+## 历史基线：Dify V2（2026-10-26）
+
 面向矿业 / 盐湖监管场景的 AI 查询助手。当前完成 Dify V2 单轮问答验证，下一阶段接入 Pi Agent。
 
 [公网演示入口](https://mining-ai-assistant.onrender.com/)（当前线上版本及 H5 全链路尚需单独验证）。
