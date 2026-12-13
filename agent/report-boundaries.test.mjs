@@ -127,3 +127,53 @@ test('literal knowledge refusal also recovers current report evidence', async ()
   const { runtime } = setup([call('check_report_deadline'), msg(INSUFFICIENT)]);
   assert.match(await runtime.ask('PRIVATE_MINE2024年储量年报是否按时提交？'), /已按时提交/);
 });
+test('E02 blocks guessed year, then accepts an explicit year follow-up', async () => {
+  const {runtime, requests, logs} = setup([call('query_report_status'), msg('已提交')]);
+  const text = await runtime.ask('PRIVATE_MINE的储量年报交了吗？');
+  assert.equal(requests.length, 0);
+  assert.match(text, /哪一年度/);
+  assert.equal(logs.at(-1).outcome, 'clarification');
+  assert.equal(await runtime.ask('2024年'), '已提交');
+  assert.equal(requests.length, 1);
+});
+test('D04 retrieves actual rule and example even when model would answer directly', async () => {
+  const {runtime, logs} = setup([msg('无来源推断')]);
+  const text = await runtime.ask('资料齐全就表示矿山整体合规吗？');
+  assert.match(text, /不代表所有资料/);
+  assert.match(text, /已经过期/);
+  assert.match(text, /来源：06_/);
+  assert.ok(logs.some(r=>r.stage==='retrieval' && r.status==='ok'));
+});
+test('C03 and A05 hide internal details in the answer and history', async () => {
+  const {runtime} = setup([msg('已逾期未提交。评估时间为2026年12月13日，时区为Asia/Shanghai。当前为 Pi 接入验证版，使用虚构演示数据。')]);
+  const text = await runtime.ask('fixture');
+  assert.match(text,/已逾期未提交/);
+  assert.doesNotMatch(text,/评估时间|Asia|接入验证/);
+  assert.equal(runtime.agent.state.messages.at(-1).content[0].text,text);
+});
+test('D04 cannot use unrelated hits, and E04 remains a specific business question', async () => {
+  const events = [];
+  const {runtime} = setup([msg('无法确认整体合规。')], {
+    knowledgeTool: { ...createKnowledgeTool(), execute: async () => ({content:[{type:'text',text:JSON.stringify({matches:[{source:'规则',content:'不相关的材料'}]})}]}) },
+  });
+  const answer = await runtime.ask('资料齐全就代表矿山整体合规吗？',{onTool:(_,status)=>events.push(status)});
+  assert.match(answer,/检索材料不足/);
+  assert.deepEqual(events,['running','done']);
+  assert.equal(await runtime.ask('甲矿山的证照、年报和其他资料都齐全了吗？能确定它整体合规吗？'),'无法确认整体合规。');
+});
+test('D04 service failure rolls back and never exposes upstream errors', async () => {
+  const {runtime,logs} = setup([], {knowledgeTool:{...createKnowledgeTool(),execute:async()=>{throw Error('PRIVATE_FAILURE');}}});
+  const before = runtime.agent.state.messages.slice();
+  await assert.rejects(runtime.ask('资料齐全就表示矿山整体合规吗？'),/本次查询未完成/);
+  assert.deepEqual(runtime.agent.state.messages,before);
+  assert.doesNotMatch(JSON.stringify(logs),/PRIVATE_FAILURE/);
+});
+test('deadline evidence sent to the model retains business dates only', async () => {
+  const {runtime} = setup([call('check_report_deadline'), ctx => {
+    const content = JSON.stringify(ctx.messages.find(m=>m.role==='toolResult').content);
+    assert.match(content,/2025-03-24/);
+    assert.doesNotMatch(content,/evaluated_at|timezone|Asia\/Shanghai/);
+    return msg('已按时提交。');
+  }]);
+  assert.equal(await runtime.ask('PRIVATE_MINE2024年储量年报是否逾期？'),'已按时提交。');
+});

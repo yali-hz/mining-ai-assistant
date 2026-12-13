@@ -79,7 +79,7 @@ export function createAgentWeb({ createRuntime, modelName, now = Date.now, publi
     res.on('close', disconnected);
     const heartbeat = setInterval(() => emit({ type: 'heartbeat' }), 10_000);
     try {
-      const text = await session.runtime.ask(question, { onProgress: stage => {
+      const text = await session.runtime.ask(question, { onTool: (name, status) => emit({ type: 'tool', name, label: labels[name], status }), onProgress: stage => {
         if (['model_wait', 'model_generating', 'validating'].includes(stage)) emit({ type: 'progress', stage });
       } });
       session.turns++;

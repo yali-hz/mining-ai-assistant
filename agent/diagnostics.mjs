@@ -10,9 +10,9 @@ const enums = {
   result_kind: new Set(['unavailable', 'knowledge_hits', 'knowledge_empty', 'no_record', 'report_record', 'business_result']),
   delta_kind: new Set(['text_delta', 'thinking_delta', 'toolcall_delta']),
   policy: new Set(['status', 'deadline', 'knowledge', 'unrestricted']),
-  validation_branch: new Set(['business_text', 'instruction_guard', 'business_recovery', 'knowledge']),
-  outcome: new Set(['error', 'unverified', 'refused', 'partial', 'business_recovered', 'knowledge_grounded']),
-  reason_code: new Set(['outside_task', 'not_semantically_validated', 'tool_instruction', 'knowledge_payload_on_business', 'no_report_evidence', 'no_knowledge_evidence', 'knowledge_validation_failed', 'verbatim_evidence', 'invalid_knowledge_json', 'model_insufficient', 'invalid_knowledge_quotes', 'knowledge_quote_mismatch']),
+  validation_branch: new Set(['report_conditions', 'business_text', 'instruction_guard', 'business_recovery', 'knowledge']),
+  outcome: new Set(['clarification', 'error', 'unverified', 'refused', 'partial', 'business_recovered', 'knowledge_grounded']),
+  reason_code: new Set(['internal_only', 'missing_year', 'outside_task', 'not_semantically_validated', 'tool_instruction', 'knowledge_payload_on_business', 'no_report_evidence', 'no_knowledge_evidence', 'knowledge_validation_failed', 'verbatim_evidence', 'invalid_knowledge_json', 'model_insufficient', 'invalid_knowledge_quotes', 'knowledge_quote_mismatch']),
 };
 
 // Deliberately construct records from an allowlist. Never spread events/errors/options.

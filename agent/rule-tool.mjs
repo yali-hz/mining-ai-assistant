@@ -53,7 +53,10 @@ export function createDeadlineTool(options) {
       const result = await report.execute(id, params, signal);
       const evidence = result.details;
       const { message, ...facts } = evidence.data;
-      return toolResult({ ...evidence, data: facts, assessment: assessReport(facts, options.now?.() ?? Date.now()) });
+      const assessment = assessReport(facts, options.now?.() ?? Date.now());
+      const { evaluated_at, timezone, ...visible } = assessment;
+      const projected = toolResult({ ...evidence, data: facts, assessment: visible });
+      return { ...projected, details: { ...projected.details, assessment } };
     },
   };
 }
