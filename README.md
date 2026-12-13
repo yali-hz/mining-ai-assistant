@@ -6,7 +6,9 @@
 
 ## 版本与文档入口
 
-本分支 `deploy/pi-demo` 用于当前 Pi 演示服务，`main` 保留独立的 Dify V2 历史基线。2026-12-12 上线第一阶段功能提交 `ec2037b`；后续文档提交不等于重新部署，实际版本以 `/health` 的 `revision` 和 Render Live 记录为准。
+当前 Pi 演示服务维护于 `deploy/pi-demo`。2026-12-13 稳定基线为 [stable/pi-20261213](https://github.com/yali-hz/mining-ai-assistant/tree/stable/pi-20261213)（`69cb83d`），`main` 独立保留 Dify V2 历史版本。
+
+- [稳定基线、评测与回退](docs/releases/stable-2026-12-13.md)
 
 - [当前架构与文档索引](docs/current-architecture.md)
 - [Pi 启动、工具、日志与会话限制](docs/pi-agent.md)
@@ -14,7 +16,7 @@
 - [第一阶段发布、验证与回退](docs/releases/phase1-2026-12-12.md)
 - [评测状态与历史模板](docs/demo-evaluation.md)
 
-第一阶段增加真实阶段反馈、隐私安全耗时日志、上下文限制和失败历史回滚。正文仍在既有校验完成后完整显示，不是逐字输出；没有自动摘要、工具并行或业务结果缓存。完整新版人工对照复测尚未完成，不能宣称已提速或准确率提高。
+本地自动测试 99/99 通过。Flash 首批全量 27 次接口平均 4.53 秒，质量修复后的 72 次专项回归平均 3.54 秒。两组题目范围不同。额外全量批次中的工具错误和 P01、P02 待裁定事项详见稳定基线说明。
 
 ## 当前链路
 
@@ -24,7 +26,7 @@
                                           └─ 知识检索工具 → Dify 知识库 API
 ```
 
-- **Pi Agent** 选择工具、组织多轮对话并汇总结果。模型由必填的 `PI_MODEL` 配置；示例及部署配置使用 `deepseek/deepseek-chat`，运行时缺值不会自动选择模型。
+- **Pi Agent** 通过 OpenRouter 接入。稳定版使用 `PI_MODEL=deepseek/deepseek-v4.1-flash-1017`。仓库示例及部署模板仍写有 `deepseek/deepseek-chat`，复现基线时需显式设置并核对运行时模型。
 - **CloudBase** 提供企业、矿山、生产线和报告等演示业务数据；报告逾期判断由后端规则工具完成。
 - **Dify** 在当前 Pi 链路中提供知识库检索。Top K、检索方式、rerank 和分数阈值由本服务显式传入，配置见 [Dify 检索说明](docs/dify-retrieval-config.md)。
 - `app/templates/` 和 `app/static/` 是当前 Pi H5 共用的页面资源；`app/preview.mjs`、`app/dify.mjs` 及 `dify/` 导出保留旧 Workflow 链路供对照。公网 H5 使用 Pi Agent 链路。

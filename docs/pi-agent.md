@@ -1,6 +1,8 @@
 # Pi Agent：当前部署版本
 
-适用：`deploy/pi-demo`，第一阶段功能提交 `ec2037b`，2026-12-12 核对。[当前架构](current-architecture.md)。
+适用：`deploy/pi-demo`，2026-12-13 稳定功能提交 `69cb83d`。[稳定基线、评测与回退](releases/stable-2026-12-13.md)。 [当前架构](current-architecture.md)。
+
+基线使用 `deepseek/deepseek-v4.1-flash-1017`。缺年追问和资料齐全性通用规则可直接处理，日志可能没有模型轮次。结合 `policy`、`validation_branch`、`outcome`、`reason_code` 和工具状态判断路径。
 
 使用 Pi Core / Pi AI 1.4.0。对话模型由 OpenRouter 接入，CloudBase 提供业务记录，Dify 提供知识原文检索。演示数据和规则不能外推为现实监管结论。
 
@@ -54,6 +56,6 @@ tool_calls 包括触发上限被拦截的尝试，不等于 HTTP 请求数；dup
 
 ## 验证
 
-`npm test` 使用模拟上游；第一阶段完整套件 78/78 通过。线上基础查询和两轮年度追问冒烟通过，观察到阶段进度及日志。完整新版人工对照评测待完成，详见[发布记录](releases/phase1-2026-12-12.md)。
+稳定版 `npm test` 通过 99 项。线上数据见[评测说明](demo-evaluation.md)。
 
 `npm run agent:check` 和 `node agent/check-web.mjs` 为真实联调脚本，需按脚本配置服务，可能产生模型费用；不代替浏览器和完整业务验收。
