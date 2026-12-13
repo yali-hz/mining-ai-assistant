@@ -9,7 +9,7 @@
 - [第一阶段发布、验证与回退记录](https://github.com/yali-hz/mining-ai-assistant/blob/deploy/pi-demo/docs/releases/phase1-2026-12-12.md)
 - [当前 H5 演示入口](https://mining-pi-demo.onrender.com/h5)（需要演示账号和口令）
 
-2026-12-12 已核验上线的功能提交为 `ec2037b`，支持 Pi 工具调用、进程内多轮问答、真实阶段反馈、脱敏日志及上下文保护。最新运行版本以 `/health` 的 `revision` 和 Render Live 记录为准；部署分支可能包含未重新部署的文档提交。
+2026-12-13 确定的 Pi 稳定基线为 [stable/pi-20261213](https://github.com/yali-hz/mining-ai-assistant/tree/stable/pi-20261213)（`69cb83d`），使用 DeepSeek V4.1 Flash。功能、评测结果、已知问题和回退步骤见[稳定基线说明](https://github.com/yali-hz/mining-ai-assistant/blob/deploy/pi-demo/docs/releases/stable-2026-12-13.md)。本分支继续保留 Dify V2 历史代码。
 
 `main` 保留 Dify V2 历史基线，两个分支独立维护，本次没有合并功能代码。以下“Pi 尚未接入”“多轮尚未实现”、旧演示地址和启动方式均仅描述历史版本。
 
